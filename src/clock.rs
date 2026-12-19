@@ -62,6 +62,37 @@ pub fn weekday_from_days(days: i64) -> u32 {
 
 pub const WEEKDAY_NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const WEEKDAY_LONG: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
+const MONTH_LONG: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+pub fn format_long_date(date: Date) -> String {
+    let wd = weekday_from_days(date.days()) as usize;
+    let month = MONTH_LONG[(date.month.clamp(1, 12) - 1) as usize];
+    format!("{}, {} {} {}", WEEKDAY_LONG[wd], date.day, month, date.year)
+}
+
 impl Date {
     pub fn new(year: i32, month: u32, day: u32) -> Date {
         Date { year, month, day }
@@ -184,6 +215,14 @@ mod tests {
         assert_eq!(weekday_from_days(0), 3);
         assert_eq!(weekday_from_days(Date::new(2026, 12, 18).days()), 4);
         assert_eq!(weekday_from_days(Date::new(2024, 2, 29).days()), 3);
+    }
+
+    #[test]
+    fn long_date() {
+        assert_eq!(
+            format_long_date(Date::new(2026, 12, 18)),
+            "Friday, 18 December 2026"
+        );
     }
 
     #[test]

@@ -137,25 +137,6 @@ impl Alarm {
         }
     }
 
-    pub fn summary(&self) -> String {
-        let state = if self.enabled { "ON " } else { "OFF" };
-        let when = match self.next {
-            Some(n) if self.enabled => clock::format_secs(n),
-            _ => format!(
-                "{} {:02}:{:02}",
-                self.date.to_text(),
-                self.hour,
-                self.minute
-            ),
-        };
-        let label = if self.label.is_empty() {
-            "-"
-        } else {
-            self.label.as_str()
-        };
-        format!("[{}]  {}   {}   {}", state, when, self.repeat_text(), label)
-    }
-
     fn ring_text(&self, late: i64) -> String {
         let name = if self.label.is_empty() {
             "Alarm"
@@ -495,6 +476,22 @@ pub fn fmt_hms(total_secs: u64) -> String {
     )
 }
 
+pub fn fmt_until(diff_secs: i64) -> String {
+    let d = diff_secs.max(0);
+    let days = d / 86400;
+    let hours = (d % 86400) / 3600;
+    let minutes = (d % 3600) / 60;
+    if days > 0 {
+        format!("{} d {} h", days, hours)
+    } else if hours > 0 {
+        format!("{} h {} min", hours, minutes)
+    } else if minutes > 0 {
+        format!("{} min", minutes)
+    } else {
+        "less than a minute".to_string()
+    }
+}
+
 pub fn fmt_countdown(remaining_ms: u64) -> String {
     fmt_hms(remaining_ms.div_ceil(1000))
 }
@@ -684,6 +681,9 @@ mod tests {
     #[test]
     fn formatting() {
         assert_eq!(fmt_hms(3661), "01:01:01");
+        assert_eq!(fmt_until(30), "less than a minute");
+        assert_eq!(fmt_until(5400), "1 h 30 min");
+        assert_eq!(fmt_until(90000), "1 d 1 h");
         assert_eq!(fmt_countdown(1), "00:00:01");
         assert_eq!(fmt_countdown(1000), "00:00:01");
         assert_eq!(fmt_countdown(1001), "00:00:02");

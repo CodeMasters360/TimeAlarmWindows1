@@ -16,7 +16,8 @@
 
 ## 2. Design decisions
 
-- GUI: `native-windows-gui` 1.0.13 (pure Win32, small exe). Manual controls, fixed layout, `high-dpi` feature + manifest `dpiAware=true` + `SetProcessDPIAware()`.
+- GUI: `native-windows-gui` 1.0.13 (pure Win32, small exe). Manual controls. DPI: nwg `high-dpi` feature is OFF; `ui.rs` scales every coordinate and font itself with `px()` (system DPI / 96, detected after `SetProcessDPIAware()`); the window is sized by CLIENT area via `AdjustWindowRectEx` (`fit_window`), and tab content is laid out from the measured tab page size (`page_size`).
+- Look: header with live clock/date/next alarm, ListView tables (alarms, laps), timer presets, Segoe UI fonts; every Label/CheckBox gets `background_color(WHITE)` (otherwise nwg paints gray boxes on the white window/tab background).
 - Pure logic (no Win32): `clock.rs`, `model.rs`, `storage.rs`, `sound.rs::build_wav` -> unit tested on any OS (20 tests).
 - Windows only: `ui.rs`, `autostart.rs`, `instance.rs`, `power.rs` (+ `sound.rs` playback).
 - Time = local wall clock via `GetLocalTime`, own civil-date math, no chrono.

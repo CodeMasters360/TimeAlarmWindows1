@@ -8,8 +8,8 @@ license = "MIT"
 [dependencies]
 
 [target.'cfg(windows)'.dependencies]
-native-windows-gui = { version = "1.0.13", default-features = false, features = ["tabs", "listbox", "combobox", "datetime-picker", "menu", "tray-notification", "timer", "message-window", "textbox", "embed-resource", "notice", "cursor", "high-dpi"] }
-winapi = { version = "0.3", features = ["winbase", "winuser", "playsoundapi", "synchapi", "errhandlingapi", "sysinfoapi", "winnt", "minwinbase", "minwindef", "windef", "winerror"] }
+native-windows-gui = { version = "1.0.13", default-features = false, features = ["tabs", "combobox", "datetime-picker", "menu", "tray-notification", "timer", "message-window", "textbox", "embed-resource", "notice", "cursor", "list-view"] }
+winapi = { version = "0.3", features = ["winbase", "winuser", "playsoundapi", "synchapi", "errhandlingapi", "sysinfoapi", "winnt", "minwinbase", "minwindef", "windef", "winerror", "wingdi"] }
 winreg = "0.52"
 
 [build-dependencies]
