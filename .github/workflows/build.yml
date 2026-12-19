@@ -1,4 +1,3 @@
-```yaml
 name: Build
 
 on:
@@ -106,4 +105,3 @@ jobs:
           make_latest: true
           draft: false
           prerelease: false
-```
