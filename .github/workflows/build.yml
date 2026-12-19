@@ -1,3 +1,4 @@
+```yaml
 name: Build
 
 on:
@@ -13,12 +14,18 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
 
       - name: Test
         run: cargo test --release --locked
@@ -31,22 +38,42 @@ jobs:
         shell: pwsh
         run: |
           $line = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1
+
+          if (-not $line) {
+            throw "Version not found in Cargo.toml"
+          }
+
           $v = $line.Matches[0].Groups[1].Value
+
           "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=v$v" >> $env:GITHUB_OUTPUT
 
       - name: Build installer
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
           choco upgrade innosetup -y --no-progress
+
           $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+
           & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\alarm-app.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: Package portable zip
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
           Copy-Item target/release/alarm-app.exe dist/alarm-app.exe
-          Compress-Archive -Path dist/alarm-app.exe -DestinationPath dist/alarm-app-portable-windows-x64.zip -Force
+
+          Compress-Archive `
+            -Path dist/alarm-app.exe `
+            -DestinationPath dist/alarm-app-portable-windows-x64.zip `
+            -Force
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
@@ -62,10 +89,20 @@ jobs:
           path: dist/alarm-app.exe
           if-no-files-found: error
 
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish Release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.ver.outputs.tag }}
+          name: AlarmApp v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           files: |
             dist/AlarmApp-Setup-*.exe
+            dist/alarm-app.exe
             dist/alarm-app-portable-windows-x64.zip
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
+          draft: false
+          prerelease: false
+```
