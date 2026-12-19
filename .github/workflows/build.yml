@@ -2,11 +2,16 @@
 name: Build
 
 on:
-  push:
-    branches: [main, master]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+  pull_request:
 
 permissions:
   contents: write
@@ -43,10 +48,11 @@ jobs:
             throw "Version not found in Cargo.toml"
           }
 
-          $v = $line.Matches[0].Groups[1].Value
+          $version = $line.Matches[0].Groups[1].Value
+          $tag = "v$version"
 
-          "version=$v" >> $env:GITHUB_OUTPUT
-          "tag=v$v" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Build installer
         shell: pwsh
@@ -75,19 +81,14 @@ jobs:
             -DestinationPath dist/alarm-app-portable-windows-x64.zip `
             -Force
 
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlarmApp-Setup
-          path: dist/AlarmApp-Setup-*.exe
-          if-no-files-found: error
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist/AlarmApp-Setup-*.exe
 
-      - name: Upload portable exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: alarm-app-portable
-          path: dist/alarm-app.exe
-          if-no-files-found: error
+          if (-not $installer) {
+            throw "Installer file not found!"
+          }
 
       - name: Publish Release
         if: github.event_name != 'pull_request'
