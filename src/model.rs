@@ -124,15 +124,23 @@ impl Alarm {
     pub fn repeat_text(&self) -> String {
         match self.repeat {
             Repeat::Weekly => {
-                if self.mask & ALL_DAYS_MASK == ALL_DAYS_MASK {
+                let mask = self.mask & ALL_DAYS_MASK;
+                if mask == ALL_DAYS_MASK {
                     return "Every day".to_string();
                 }
+                if mask == 0b001_1111 {
+                    return "Mon-Fri".to_string();
+                }
+                if mask == 0b110_0000 {
+                    return "Sat, Sun".to_string();
+                }
                 let names: Vec<&str> = (0..7)
-                    .filter(|i| (self.mask >> i) & 1 == 1)
+                    .filter(|i| (mask >> i) & 1 == 1)
                     .map(|i| WEEKDAY_NAMES[i])
                     .collect();
-                names.join(",")
+                names.join(", ")
             }
+            Repeat::Monthly => "Monthly".to_string(),
             other => other.menu_name().to_string(),
         }
     }
@@ -336,8 +344,6 @@ impl Default for Settings {
     }
 }
 
-pub const SNOOZE_CHOICES: [u32; 6] = [1, 2, 5, 10, 15, 30];
-
 pub struct Countdown {
     total_ms: u64,
     elapsed_ms: u64,
@@ -355,6 +361,10 @@ impl Default for Countdown {
 }
 
 impl Countdown {
+    pub fn total_ms(&self) -> u64 {
+        self.total_ms
+    }
+
     pub fn is_running(&self) -> bool {
         self.started_at.is_some()
     }
@@ -473,6 +483,29 @@ pub fn fmt_hms(total_secs: u64) -> String {
         total_secs / 3600,
         (total_secs % 3600) / 60,
         total_secs % 60
+    )
+}
+
+pub fn ring_arc(frac: f64) -> String {
+    let c = 82.0_f64;
+    let r = 77.0_f64;
+    if frac <= 0.0005 {
+        return String::new();
+    }
+    if frac >= 0.9995 {
+        return format!(
+            "M {c} {top} A {r} {r} 0 1 1 {c} {bottom} A {r} {r} 0 1 1 {c} {top}",
+            top = c - r,
+            bottom = c + r
+        );
+    }
+    let angle = frac * std::f64::consts::TAU;
+    let x = c + r * angle.sin();
+    let y = c - r * angle.cos();
+    let large = if frac > 0.5 { 1 } else { 0 };
+    format!(
+        "M {c} {top} A {r} {r} 0 {large} 1 {x:.2} {y:.2}",
+        top = c - r
     )
 }
 
@@ -676,6 +709,15 @@ mod tests {
         assert_eq!(s.elapsed_ms(base + Duration::from_secs(99)), 5000);
         s.reset();
         assert_eq!(s.elapsed_ms(base), 0);
+    }
+
+    #[test]
+    fn ring_arc_shapes() {
+        assert_eq!(ring_arc(0.0), "");
+        assert!(ring_arc(1.0).contains("A 77 77 0 1 1 82 159"));
+        let half = ring_arc(0.5);
+        assert!(half.contains("0 0 1 82.00 159.00") || half.contains("0 0 1 82.00 159"));
+        assert!(ring_arc(0.75).contains("0 1 1 5.00 82.00"));
     }
 
     #[test]

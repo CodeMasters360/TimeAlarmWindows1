@@ -10,7 +10,11 @@ Small and light Windows app with:
 - Snooze, missed-alarm handling, built-in alarm sound (no external files)
 - Single instance: launching it again just shows the running window
 
-The exe is a few hundred KB, uses native Win32 controls and no runtime.
+The UI is built with [Slint](https://slint.dev) (Fluent style, software renderer: no GPU needed, follows the Windows dark/light theme and display scaling). The exe is a few MB and needs no runtime.
+
+## License
+
+This project uses Slint, which is available under GPL-3.0 or Slint's royalty-free license (needs attribution) or a commercial license. The repository is marked GPL-3.0-only; if you prefer the royalty-free terms, read https://slint.dev/terms-and-conditions and change the `license` field accordingly.
 
 ## Build
 

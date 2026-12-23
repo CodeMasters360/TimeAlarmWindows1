@@ -16,8 +16,12 @@
 
 ## 2. Design decisions
 
-- GUI: `native-windows-gui` 1.0.13 (pure Win32, small exe). Manual controls. DPI: nwg `high-dpi` feature is OFF; `ui.rs` scales every coordinate and font itself with `px()` (system DPI / 96, detected after `SetProcessDPIAware()`); the window is sized by CLIENT area via `AdjustWindowRectEx` (`fit_window`), and tab content is laid out from the measured tab page size (`page_size`).
-- Look: header with live clock/date/next alarm, ListView tables (alarms, laps), timer presets, Segoe UI fonts; every Label/CheckBox gets `background_color(WHITE)` (otherwise nwg paints gray boxes on the white window/tab background).
+- GUI: **Slint 1.19** (Fluent style, `renderer-software` + `backend-winit`, no GPU). Replaced the earlier native-windows-gui version because Win32 controls could not look modern. DPI, dark/light theme, fonts are handled by Slint/winit (manifest is PerMonitorV2).
+- UI is declared in `ui/app.slint` (MainWindow with pages Alarms/Timer/Stopwatch/Settings + new-alarm sheet with calendar popup + toast; RingWindow popup). Rust side is `src/ui.rs` (callbacks, timers, tray via `tray-icon`).
+- Tray: `tray-icon` crate; its events are forwarded to the Slint event loop with `slint::invoke_from_event_loop` + a thread_local `APP`. Left click opens, menu: Open / Stop ringing / Exit.
+- Hidden-to-tray: closing the window only hides it (event loop runs with `run_event_loop_until_quit`); minimize is detected by polling `is_minimized()` on the 1 s tick.
+- Single instance: named mutex + named event; second launch signals the event, a listener thread asks the UI thread to show the window.
+- Preview trick (sandbox): a small crate renders `ui/app.slint` headless with the software renderer to PNG (MinimalSoftwareWindow). Used to check layout in dark/light. Not part of the repo.
 - Pure logic (no Win32): `clock.rs`, `model.rs`, `storage.rs`, `sound.rs::build_wav` -> unit tested on any OS (20 tests).
 - Windows only: `ui.rs`, `autostart.rs`, `instance.rs`, `power.rs` (+ `sound.rs` playback).
 - Time = local wall clock via `GetLocalTime`, own civil-date math, no chrono.
@@ -37,7 +41,7 @@
 - [x] resources: icon.ico (generated with Pillow), app.manifest, app.rc
 - [x] src/clock.rs, src/model.rs, src/storage.rs, src/sound.rs + unit tests (20 pass on Linux host)
 - [x] src/power.rs, src/autostart.rs, src/instance.rs
-- [x] src/ui.rs (tabs: Alarms, Timer, Stopwatch, Settings; tray; ring popup)
+- [x] ui/app.slint + src/ui.rs (Slint UI; see section 2)
 - [x] `cargo check --target x86_64-pc-windows-msvc` passes (done from Linux with `ALARM_APP_SKIP_RESOURCES=1`)
 - [x] `.github/workflows/build.yml`, README.md, .gitignore, Cargo.lock
 - [x] installer/alarm-app.iss (Inno Setup, per-user, tasks: desktop icon + autostart, uninstall asks to delete %APPDATA%\AlarmApp, kills the app via taskkill before install/uninstall); workflow builds it with choco + ISCC
@@ -58,8 +62,8 @@ Sandbox verification trick (Linux): conda-forge `rust` + `rust-std-x86_64-pc-win
 
 ## 5. Things to test on a real Windows machine (first)
 
-1. Layout looks right at 100% / 125% / 150% scaling (positions are fixed pixel values in `ui.rs`).
-2. Labels on tab pages have the right background (nwg sometimes paints a gray box on themed tabs).
+1. Layout at 100% / 125% / 150% scaling and in dark and light Windows themes (previewed headless on Linux only).
+2. Fonts render crisp (software renderer with system fonts).
 3. Tray: left click opens, right click menu (Open / Stop ringing / Exit), no taskbar button when hidden.
 4. Alarm fires with the window hidden: popup appears on top, sound loops, Snooze and Dismiss work.
 5. "Start with Windows" writes the Run key and the app starts hidden after login.
@@ -68,7 +72,8 @@ Sandbox verification trick (Linux): conda-forge `rust` + `rust-std-x86_64-pc-win
 
 ## 6. Known limitations / ideas for next steps
 
-- Tray icon is not re-added if Explorer restarts (nwg has no TaskbarCreated handling).
+- Tray icon behavior after Explorer restarts is whatever `tray-icon` does (untested).
+- License: Slint is GPL-3.0 / royalty-free / commercial; repo is marked GPL-3.0-only (see README).
 - No alarm editing (delete and add again), no custom sound file, no Persian UI / Jalali calendar.
 - Possible next: edit alarm, custom WAV path (`SND_FILENAME`), wake-from-sleep via waitable timer, per-alarm snooze, Persian UI (needs RTL flags in nwg or raw styles).
 - Clippy style warnings remain (too_many_arguments in `AlarmBook::add`, etc.); harmless.
@@ -76,7 +81,9 @@ Sandbox verification trick (Linux): conda-forge `rust` + `rust-std-x86_64-pc-win
 ## 7. File map
 
 - `src/main.rs` entry (cfg windows -> `ui::run()`)
-- `src/ui.rs` all controls, event handling, ring window, tray
+- `ui/app.slint` the whole UI (pages, theme, components)
+- `src/ui.rs` callbacks, timers, tray, ring logic
+- `src/winutil.rs` bring-to-front + error box
 - `src/model.rs` Alarm/Repeat/AlarmBook, Countdown, Stopwatch, formatters, Settings
 - `src/clock.rs` Date/DateTime, civil math, `now_local`
 - `src/storage.rs` text format load/save

@@ -1,0 +1,1184 @@
+import { Switch, ScrollView, LineEdit, Palette } from "std-widgets.slint";
+
+export struct AlarmItem {
+    time: string,
+    label: string,
+    detail: string,
+    enabled: bool,
+}
+
+export struct CalCell {
+    text: string,
+    in-month: bool,
+    selected: bool,
+    today: bool,
+}
+
+export struct LapItem {
+    number: string,
+    lap: string,
+    total: string,
+}
+
+global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> bg: dark ? #202020 : #f3f3f3;
+    out property <color> card: dark ? #2c2c2c : #ffffff;
+    out property <color> border: dark ? #3b3b3b : #e2e2e2;
+    out property <color> text: dark ? #ffffff : #1b1b1b;
+    out property <color> subtle: dark ? #a8a8a8 : #666666;
+    out property <color> accent: dark ? #4cc2ff : #0067c0;
+    out property <color> on-accent: dark ? #00293f : #ffffff;
+    out property <color> hover: dark ? #ffffff14 : #0000000d;
+    out property <color> danger: dark ? #ff6b6b : #c42b1c;
+}
+
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+component AppButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    callback clicked();
+    height: 40px;
+    border-radius: 8px;
+    border-width: primary ? 0px : 1px;
+    border-color: Theme.border;
+    background: primary ? (ta.pressed ? Theme.accent.darker(0.2) : ta.has-hover ? Theme.accent.brighter(0.12) : Theme.accent) : (ta.pressed ? Theme.hover.brighter(0.2) : ta.has-hover ? Theme.hover : Theme.card);
+    animate background { duration: 100ms; }
+    Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 600;
+        color: root.primary ? Theme.on-accent : (root.danger ? Theme.danger : Theme.text);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected: false;
+    callback clicked();
+    height: 32px;
+    border-radius: 16px;
+    preferred-width: lbl.preferred-width + 28px;
+    min-width: self.preferred-width;
+    border-width: selected ? 0px : 1px;
+    border-color: Theme.border;
+    background: selected ? Theme.accent : (ta.has-hover ? Theme.hover : Theme.card);
+    animate background { duration: 100ms; }
+    lbl := Text {
+        text: root.text;
+        font-size: 13px;
+        color: root.selected ? Theme.on-accent : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Chevron inherits Rectangle {
+    in property <bool> up: true;
+    in property <color> tint: Theme.subtle;
+    callback clicked();
+    width: 44px;
+    height: 26px;
+    border-radius: 6px;
+    background: ta.has-hover ? Theme.hover : transparent;
+    Path {
+        width: 14px;
+        height: 8px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 14;
+        viewbox-height: 8;
+        commands: root.up ? "M 1 7 L 7 1 L 13 7" : "M 1 1 L 7 7 L 13 1";
+        stroke: root.tint;
+        stroke-width: 2px;
+        fill: transparent;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Stepper inherits Rectangle {
+    in-out property <int> value: 0;
+    in property <int> max: 59;
+    in property <length> digit-size: 44px;
+    in property <string> caption;
+    callback edited();
+    width: 84px;
+    VerticalLayout {
+        spacing: 2px;
+        Chevron {
+            up: true;
+            clicked => {
+                root.value = root.value >= root.max ? 0 : root.value + 1;
+                root.edited();
+            }
+        }
+        Text {
+            text: root.value < 10 ? "0" + root.value : root.value;
+            font-size: root.digit-size;
+            font-weight: 300;
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Chevron {
+            up: false;
+            clicked => {
+                root.value = root.value <= 0 ? root.max : root.value - 1;
+                root.edited();
+            }
+        }
+        if root.caption != "": Text {
+            text: root.caption;
+            font-size: 12px;
+            color: Theme.subtle;
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea {
+        y: 26px;
+        height: parent.height - 52px;
+        scroll-event(e) => {
+            if e.delta-y > 0 {
+                root.value = root.value >= root.max ? 0 : root.value + 1;
+            } else if e.delta-y < 0 {
+                root.value = root.value <= 0 ? root.max : root.value - 1;
+            }
+            root.edited();
+            accept
+        }
+    }
+}
+
+component Section inherits Text {
+    font-size: 12px;
+    font-weight: 700;
+    color: Theme.subtle;
+}
+
+component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> checked;
+    callback toggled(bool);
+    height: hint == "" ? 52px : 64px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if root.hint != "": Text {
+                text: root.hint;
+                font-size: 12px;
+                color: Theme.subtle;
+                wrap: word-wrap;
+            }
+        }
+        Switch {
+            checked: root.checked;
+            horizontal-stretch: 0;
+            toggled => {
+                root.toggled(self.checked);
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Alarm Clock";
+    preferred-width: 460px;
+    preferred-height: 600px;
+    min-width: 400px;
+    min-height: 520px;
+    background: Theme.bg;
+
+    in-out property <int> page: 0;
+    in property <string> clock-text: "00:00:00";
+    in property <string> date-text;
+    in property <string> next-text: "No active alarms";
+    in property <string> next-sub;
+    in property <[AlarmItem]> alarms;
+
+    in-out property <bool> sheet-open: false;
+    in-out property <int> form-hour: 7;
+    in-out property <int> form-minute: 0;
+    in-out property <int> form-repeat: 0;
+    in-out property <bool> form-day0;
+    in-out property <bool> form-day1;
+    in-out property <bool> form-day2;
+    in-out property <bool> form-day3;
+    in-out property <bool> form-day4;
+    in-out property <bool> form-day5;
+    in-out property <bool> form-day6;
+    in-out property <string> form-label;
+    in property <string> form-date-text;
+    in property <string> form-error;
+    in property <string> cal-title;
+    in property <[CalCell]> cal-cells;
+
+    in property <string> timer-text: "00:05:00";
+    in property <string> timer-sub;
+    in property <string> timer-arc;
+    in property <bool> timer-idle: true;
+    in property <bool> timer-running: false;
+    in-out property <int> timer-h: 0;
+    in-out property <int> timer-m: 5;
+    in-out property <int> timer-s: 0;
+
+    in property <string> sw-text: "00:00:00.00";
+    in property <bool> sw-running: false;
+    in property <[LapItem]> laps;
+
+    in property <bool> set-autostart: false;
+    in property <bool> set-awake-alarms: true;
+    in property <bool> set-awake-timers: true;
+    in property <bool> set-tray: true;
+    in property <int> set-snooze: 5;
+    in property <string> info-text;
+    in property <string> toast;
+
+    callback open-new();
+    callback close-new();
+    callback save-alarm();
+    callback toggle-alarm(int);
+    callback delete-alarm(int);
+    callback cal-prev();
+    callback cal-next();
+    callback cal-pick(int);
+    callback cal-today();
+    callback cal-tomorrow();
+    callback timer-toggle();
+    callback timer-reset();
+    callback timer-preset(int);
+    callback timer-edited();
+    callback sw-toggle();
+    callback sw-lap();
+    callback sw-reset();
+    callback setting-changed(string, bool);
+    callback snooze-changed(int);
+    callback exit-app();
+
+    VerticalLayout {
+        Rectangle {
+            height: 96px;
+            HorizontalLayout {
+                padding-left: 22px;
+                padding-right: 22px;
+                padding-top: 10px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    Text {
+                        text: root.clock-text;
+                        font-size: 42px;
+                        font-weight: 300;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: root.date-text;
+                        font-size: 13px;
+                        color: Theme.subtle;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: "NEXT ALARM";
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: Theme.subtle;
+                        horizontal-alignment: right;
+                    }
+                    Text {
+                        text: root.next-text;
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: Theme.accent;
+                        horizontal-alignment: right;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.next-sub;
+                        font-size: 12px;
+                        color: Theme.subtle;
+                        horizontal-alignment: right;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 42px;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                for name[i] in ["Alarms", "Timer", "Stopwatch", "Settings"]: Rectangle {
+                    Text {
+                        text: name;
+                        font-size: 14px;
+                        font-weight: root.page == i ? 700 : 500;
+                        color: root.page == i ? Theme.accent : Theme.subtle;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        y: parent.height - 3px;
+                        height: 3px;
+                        width: 30px;
+                        x: (parent.width - self.width) / 2;
+                        border-radius: 2px;
+                        background: root.page == i ? Theme.accent : transparent;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.page = i;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                height: 1px;
+                y: 0px;
+                background: Theme.border;
+            }
+
+            if root.page == 0: Rectangle {
+                ScrollView {
+                    VerticalLayout {
+                        padding: 16px;
+                        padding-bottom: 76px;
+                        spacing: 10px;
+                        alignment: start;
+                        if root.alarms.length == 0: Rectangle {
+                            height: 170px;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                Text {
+                                    text: "No alarms yet";
+                                    font-size: 18px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "Press New alarm to create one.";
+                                    font-size: 13px;
+                                    color: Theme.subtle;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+                        for a[i] in root.alarms: Card {
+                            height: 82px;
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 10px;
+                                spacing: 14px;
+                                Text {
+                                    text: a.time;
+                                    font-size: 32px;
+                                    font-weight: 300;
+                                    color: a.enabled ? Theme.text : Theme.subtle;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 0;
+                                    width: 104px;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: a.label == "" ? "Alarm" : a.label;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        color: a.enabled ? Theme.text : Theme.subtle;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: a.detail;
+                                        font-size: 12px;
+                                        color: Theme.subtle;
+                                        overflow: elide;
+                                    }
+                                }
+                                Switch {
+                                    checked: a.enabled;
+                                    horizontal-stretch: 0;
+                                    toggled => {
+                                        root.toggle-alarm(i);
+                                    }
+                                }
+                                Rectangle {
+                                    width: 34px;
+                                    horizontal-stretch: 0;
+                                    Rectangle {
+                                        width: 30px;
+                                        height: 30px;
+                                        border-radius: 15px;
+                                        background: del.has-hover ? Theme.hover : transparent;
+                                        Text {
+                                            text: "✕";
+                                            font-size: 13px;
+                                            color: del.has-hover ? Theme.danger : Theme.subtle;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        del := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.delete-alarm(i);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                AppButton {
+                    x: 16px;
+                    y: parent.height - 58px;
+                    width: parent.width - 32px;
+                    text: "+  New alarm";
+                    primary: true;
+                    clicked => {
+                        root.open-new();
+                    }
+                }
+            }
+
+            if root.page == 1: ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    alignment: start;
+                    Rectangle {
+                        height: 176px;
+                        Rectangle {
+                            width: 164px;
+                            height: 164px;
+                            x: (parent.width - self.width) / 2;
+                            y: 6px;
+                            border-radius: 82px;
+                            border-width: 10px;
+                            border-color: Theme.border;
+                        }
+                        Path {
+                            width: 164px;
+                            height: 164px;
+                            x: (parent.width - self.width) / 2;
+                            y: 6px;
+                            viewbox-width: 164;
+                            viewbox-height: 164;
+                            commands: root.timer-arc;
+                            stroke: Theme.accent;
+                            stroke-width: 10px;
+                            stroke-line-cap: round;
+                            fill: transparent;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: root.timer-text;
+                                font-size: 28px;
+                                font-weight: 300;
+                                color: Theme.text;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: root.timer-sub;
+                                font-size: 13px;
+                                color: Theme.subtle;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    if root.timer-idle: Card {
+                        height: 176px;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                Stepper {
+                                    value <=> root.timer-h;
+                                    max: 99;
+                                    digit-size: 34px;
+                                    caption: "hours";
+                                    height: 116px;
+                                    edited => {
+                                        root.timer-edited();
+                                    }
+                                }
+                                Stepper {
+                                    value <=> root.timer-m;
+                                    max: 59;
+                                    digit-size: 34px;
+                                    caption: "minutes";
+                                    height: 116px;
+                                    edited => {
+                                        root.timer-edited();
+                                    }
+                                }
+                                Stepper {
+                                    value <=> root.timer-s;
+                                    max: 59;
+                                    digit-size: 34px;
+                                    caption: "seconds";
+                                    height: 116px;
+                                    edited => {
+                                        root.timer-edited();
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                for p[i] in ["1m", "5m", "10m", "15m", "30m", "1h"]: Chip {
+                                    text: p;
+                                    clicked => {
+                                        root.timer-preset(i);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        AppButton {
+                            text: root.timer-running ? "Pause" : (root.timer-idle ? "Start" : "Resume");
+                            primary: true;
+                            height: 44px;
+                            clicked => {
+                                root.timer-toggle();
+                            }
+                        }
+                        AppButton {
+                            text: "Reset";
+                            height: 44px;
+                            clicked => {
+                                root.timer-reset();
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.page == 2: ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    alignment: start;
+                    Rectangle {
+                        height: 120px;
+                        Text {
+                            text: root.sw-text;
+                            font-size: 54px;
+                            font-weight: 300;
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        AppButton {
+                            text: root.sw-running ? "Pause" : "Start";
+                            primary: true;
+                            height: 44px;
+                            clicked => {
+                                root.sw-toggle();
+                            }
+                        }
+                        AppButton {
+                            text: "Lap";
+                            height: 44px;
+                            clicked => {
+                                root.sw-lap();
+                            }
+                        }
+                        AppButton {
+                            text: "Reset";
+                            height: 44px;
+                            clicked => {
+                                root.sw-reset();
+                            }
+                        }
+                    }
+                    if root.laps.length > 0: Card {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 2px;
+                            HorizontalLayout {
+                                Section {
+                                    text: "LAP";
+                                    width: 60px;
+                                }
+                                Section {
+                                    text: "LAP TIME";
+                                    horizontal-stretch: 1;
+                                }
+                                Section {
+                                    text: "TOTAL";
+                                    horizontal-alignment: right;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                            for l in root.laps: HorizontalLayout {
+                                height: 30px;
+                                Text {
+                                    text: l.number;
+                                    width: 60px;
+                                    font-size: 14px;
+                                    color: Theme.subtle;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: l.lap;
+                                    font-size: 14px;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                Text {
+                                    text: l.total;
+                                    font-size: 14px;
+                                    color: Theme.subtle;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.page == 3: ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    alignment: start;
+                    Section {
+                        text: "STARTUP";
+                    }
+                    Card {
+                        VerticalLayout {
+                            SettingRow {
+                                title: "Start with Windows";
+                                hint: "Starts hidden in the tray";
+                                checked: root.set-autostart;
+                                toggled(v) => {
+                                    root.setting-changed("autostart", v);
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        text: "KEEP THE PC AWAKE";
+                    }
+                    Card {
+                        VerticalLayout {
+                            SettingRow {
+                                title: "While an alarm is armed";
+                                checked: root.set-awake-alarms;
+                                toggled(v) => {
+                                    root.setting-changed("awake_alarms", v);
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.border;
+                            }
+                            SettingRow {
+                                title: "While a timer or stopwatch runs";
+                                checked: root.set-awake-timers;
+                                toggled(v) => {
+                                    root.setting-changed("awake_timers", v);
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        text: "WINDOW";
+                    }
+                    Card {
+                        VerticalLayout {
+                            SettingRow {
+                                title: "Close button hides to the tray";
+                                hint: "No taskbar button while hidden";
+                                checked: root.set-tray;
+                                toggled(v) => {
+                                    root.setting-changed("tray", v);
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        text: "SNOOZE (MINUTES)";
+                    }
+                    Card {
+                        height: 56px;
+                        HorizontalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            alignment: start;
+                            for m[i] in [1, 2, 5, 10, 15, 30]: Chip {
+                                text: m;
+                                selected: root.set-snooze == m;
+                                clicked => {
+                                    root.snooze-changed(m);
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 6px;
+                    }
+                    AppButton {
+                        text: "Exit application";
+                        danger: true;
+                        clicked => {
+                            root.exit-app();
+                        }
+                    }
+                    Text {
+                        text: root.info-text;
+                        font-size: 11px;
+                        color: Theme.subtle;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.sheet-open: Rectangle {
+                background: Theme.bg;
+                ScrollView {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: 36px;
+                            Text {
+                                text: "New alarm";
+                                font-size: 20px;
+                                font-weight: 600;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                            }
+                            AppButton {
+                                text: "Cancel";
+                                height: 36px;
+                                width: 84px;
+                                horizontal-stretch: 0;
+                                clicked => {
+                                    root.close-new();
+                                }
+                            }
+                            AppButton {
+                                text: "Save";
+                                primary: true;
+                                height: 36px;
+                                width: 84px;
+                                horizontal-stretch: 0;
+                                clicked => {
+                                    root.save-alarm();
+                                }
+                            }
+                        }
+                        Card {
+                            height: 138px;
+                            HorizontalLayout {
+                                alignment: center;
+                                padding: 10px;
+                                spacing: 8px;
+                                Stepper {
+                                    value <=> root.form-hour;
+                                    max: 23;
+                                    height: 116px;
+                                }
+                                Text {
+                                    text: ":";
+                                    font-size: 44px;
+                                    font-weight: 300;
+                                    color: Theme.subtle;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 0;
+                                }
+                                Stepper {
+                                    value <=> root.form-minute;
+                                    max: 59;
+                                    height: 116px;
+                                }
+                            }
+                        }
+                        Card {
+                            height: 54px;
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                Text {
+                                    text: "Date";
+                                    font-size: 14px;
+                                    color: Theme.subtle;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 0;
+                                    width: 60px;
+                                }
+                                Text {
+                                    text: root.form-date-text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "Change";
+                                    font-size: 13px;
+                                    color: Theme.accent;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                    horizontal-stretch: 0;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    cal-popup.show();
+                                }
+                            }
+                            cal-popup := PopupWindow {
+                                x: 0px;
+                                y: parent.height + 4px;
+                                width: parent.width;
+                                height: 330px;
+                                close-policy: PopupClosePolicy.no-auto-close;
+                                Rectangle {
+                                    background: Theme.card;
+                                    border-radius: 12px;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                }
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 6px;
+                                    HorizontalLayout {
+                                        height: 32px;
+                                        Chip {
+                                            text: "‹";
+                                            horizontal-stretch: 0;
+                                            width: 64px;
+                                            clicked => {
+                                                root.cal-prev();
+                                            }
+                                        }
+                                        Text {
+                                            text: root.cal-title;
+                                            font-size: 15px;
+                                            font-weight: 600;
+                                            color: Theme.text;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        Chip {
+                                            text: "›";
+                                            horizontal-stretch: 0;
+                                            width: 64px;
+                                            clicked => {
+                                                root.cal-next();
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        height: 22px;
+                                        for d in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+                                            text: d;
+                                            font-size: 12px;
+                                            color: Theme.subtle;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 6 * 34px;
+                                        for c[idx] in root.cal-cells: Rectangle {
+                                            x: Math.mod(idx, 7) * (parent.width / 7);
+                                            y: Math.floor(idx / 7) * 34px;
+                                            width: parent.width / 7;
+                                            height: 34px;
+                                            Rectangle {
+                                                width: 30px;
+                                                height: 30px;
+                                                border-radius: 15px;
+                                                background: c.selected ? Theme.accent : (cell-ta.has-hover ? Theme.hover : transparent);
+                                                border-width: c.today && !c.selected ? 1px : 0px;
+                                                border-color: Theme.accent;
+                                                Text {
+                                                    text: c.text;
+                                                    font-size: 13px;
+                                                    color: c.selected ? Theme.on-accent : (c.in-month ? Theme.text : Theme.subtle.with-alpha(0.5));
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                            cell-ta := TouchArea {
+                                                clicked => {
+                                                    root.cal-pick(idx);
+                                                    cal-popup.close();
+                                                }
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: center;
+                                        Chip {
+                                            text: "Today";
+                                            clicked => {
+                                                root.cal-today();
+                                                cal-popup.close();
+                                            }
+                                        }
+                                        Chip {
+                                            text: "Tomorrow";
+                                            clicked => {
+                                                root.cal-tomorrow();
+                                                cal-popup.close();
+                                            }
+                                        }
+                                        Chip {
+                                            text: "Close";
+                                            clicked => {
+                                                cal-popup.close();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Card {
+                            height: root.form-repeat == 2 ? 112px : 64px;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    for r[i] in ["Once", "Daily", "Weekly", "Monthly"]: Chip {
+                                        text: r;
+                                        selected: root.form-repeat == i;
+                                        clicked => {
+                                            root.form-repeat = i;
+                                        }
+                                    }
+                                }
+                                if root.form-repeat == 2: HorizontalLayout {
+                                    spacing: 4px;
+                                    alignment: start;
+                                    Chip {
+                                        text: "Mon";
+                                        selected: root.form-day0;
+                                        clicked => {
+                                            root.form-day0 = !root.form-day0;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Tue";
+                                        selected: root.form-day1;
+                                        clicked => {
+                                            root.form-day1 = !root.form-day1;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Wed";
+                                        selected: root.form-day2;
+                                        clicked => {
+                                            root.form-day2 = !root.form-day2;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Thu";
+                                        selected: root.form-day3;
+                                        clicked => {
+                                            root.form-day3 = !root.form-day3;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Fri";
+                                        selected: root.form-day4;
+                                        clicked => {
+                                            root.form-day4 = !root.form-day4;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Sat";
+                                        selected: root.form-day5;
+                                        clicked => {
+                                            root.form-day5 = !root.form-day5;
+                                        }
+                                    }
+                                    Chip {
+                                        text: "Sun";
+                                        selected: root.form-day6;
+                                        clicked => {
+                                            root.form-day6 = !root.form-day6;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LineEdit {
+                            placeholder-text: "Label (optional)";
+                            text <=> root.form-label;
+                        }
+                        if root.form-error != "": Text {
+                            text: root.form-error;
+                            font-size: 13px;
+                            color: Theme.danger;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.toast != "": Rectangle {
+        y: parent.height - 120px;
+        x: (parent.width - self.width) / 2;
+        width: Math.min(parent.width - 32px, 380px);
+        height: 44px;
+        border-radius: 22px;
+        background: Theme.text;
+        Text {
+            text: root.toast;
+            font-size: 13px;
+            font-weight: 600;
+            color: Theme.bg;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component RingWindow inherits Window {
+    title: "Alarm!";
+    always-on-top: true;
+    preferred-width: 420px;
+    preferred-height: 300px;
+    min-width: 420px;
+    max-width: 420px;
+    min-height: 300px;
+    max-height: 300px;
+    background: Theme.bg;
+    in property <string> message;
+    in property <string> snooze-text: "Snooze 5 min";
+    callback snooze();
+    callback dismiss();
+    VerticalLayout {
+        padding: 22px;
+        spacing: 14px;
+        Rectangle {
+            height: 78px;
+            Rectangle {
+                width: 78px;
+                height: 78px;
+                x: (parent.width - self.width) / 2;
+                border-radius: 39px;
+                background: Theme.accent.with-alpha(0.18);
+                Rectangle {
+                    width: 54px;
+                    height: 54px;
+                    border-radius: 27px;
+                    border-width: 4px;
+                    border-color: Theme.accent;
+                    Path {
+                        width: 30px;
+                        height: 30px;
+                        x: 12px;
+                        y: 12px;
+                        viewbox-width: 30;
+                        viewbox-height: 30;
+                        commands: "M 15 15 L 15 6 M 15 15 L 22 19";
+                        stroke: Theme.accent;
+                        stroke-width: 3px;
+                        stroke-line-cap: round;
+                        fill: transparent;
+                    }
+                }
+            }
+        }
+        Text {
+            text: root.message;
+            font-size: 20px;
+            font-weight: 600;
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            AppButton {
+                text: root.snooze-text;
+                height: 46px;
+                clicked => {
+                    root.snooze();
+                }
+            }
+            AppButton {
+                text: "Dismiss";
+                primary: true;
+                height: 46px;
+                clicked => {
+                    root.dismiss();
+                }
+            }
+        }
+    }
+}

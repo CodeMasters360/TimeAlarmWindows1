@@ -72,7 +72,7 @@ const WEEKDAY_LONG: [&str; 7] = [
     "Sunday",
 ];
 
-const MONTH_LONG: [&str; 12] = [
+pub const MONTH_LONG: [&str; 12] = [
     "January",
     "February",
     "March",
@@ -86,6 +86,43 @@ const MONTH_LONG: [&str; 12] = [
     "November",
     "December",
 ];
+
+const MONTH_SHORT: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+pub fn format_short_date(date: Date) -> String {
+    let wd = weekday_from_days(date.days()) as usize;
+    let month = MONTH_SHORT[(date.month.clamp(1, 12) - 1) as usize];
+    format!("{} {} {}", WEEKDAY_NAMES[wd], date.day, month)
+}
+
+pub fn format_day_word(secs: i64, now: i64) -> String {
+    let day = secs.div_euclid(86400);
+    let today = now.div_euclid(86400);
+    if day == today {
+        "today".to_string()
+    } else if day == today + 1 {
+        "tomorrow".to_string()
+    } else {
+        format_short_date(Date::from_days(day))
+    }
+}
+
+pub fn format_friendly(secs: i64, now: i64) -> String {
+    let dt = DateTime::from_secs(secs);
+    let day = match format_day_word(secs, now).as_str() {
+        "today" => "Today".to_string(),
+        "tomorrow" => "Tomorrow".to_string(),
+        other => other.to_string(),
+    };
+    format!("{}, {:02}:{:02}", day, dt.hour, dt.minute)
+}
+
+pub fn format_time(secs: i64) -> String {
+    let dt = DateTime::from_secs(secs);
+    format!("{:02}:{:02}:{:02}", dt.hour, dt.minute, dt.second)
+}
 
 pub fn format_long_date(date: Date) -> String {
     let wd = weekday_from_days(date.days()) as usize;
@@ -159,6 +196,7 @@ pub fn secs_of(date: Date, hour: u32, minute: u32) -> i64 {
     date.days() * 86400 + hour as i64 * 3600 + minute as i64 * 60
 }
 
+#[cfg(test)]
 pub fn format_secs(secs: i64) -> String {
     let dt = DateTime::from_secs(secs);
     format!("{} {:02}:{:02}", dt.date.to_text(), dt.hour, dt.minute)
@@ -215,6 +253,17 @@ mod tests {
         assert_eq!(weekday_from_days(0), 3);
         assert_eq!(weekday_from_days(Date::new(2026, 12, 18).days()), 4);
         assert_eq!(weekday_from_days(Date::new(2024, 2, 29).days()), 3);
+    }
+
+    #[test]
+    fn friendly() {
+        let now = secs_of(Date::new(2026, 12, 18), 14, 0);
+        let tomorrow = secs_of(Date::new(2026, 12, 19), 7, 30);
+        let later = secs_of(Date::new(2026, 12, 25), 7, 30);
+        assert_eq!(format_friendly(tomorrow, now), "Tomorrow, 07:30");
+        assert_eq!(format_friendly(now, now), "Today, 14:00");
+        assert_eq!(format_friendly(later, now), "Fri 25 Dec, 07:30");
+        assert_eq!(format_day_word(tomorrow, now), "tomorrow");
     }
 
     #[test]

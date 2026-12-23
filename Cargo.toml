@@ -1,19 +1,21 @@
 [package]
 name = "alarm-app"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Lightweight alarm, timer and stopwatch for Windows"
-license = "MIT"
+license = "GPL-3.0-only"
 
 [dependencies]
 
 [target.'cfg(windows)'.dependencies]
-native-windows-gui = { version = "1.0.13", default-features = false, features = ["tabs", "combobox", "datetime-picker", "menu", "tray-notification", "timer", "message-window", "textbox", "embed-resource", "notice", "cursor", "list-view"] }
-winapi = { version = "0.3", features = ["winbase", "winuser", "playsoundapi", "synchapi", "errhandlingapi", "sysinfoapi", "winnt", "minwinbase", "minwindef", "windef", "winerror", "wingdi"] }
+slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-software", "software-renderer-path", "software-renderer-systemfonts", "compat-1-2"] }
+tray-icon = { version = "0.19", default-features = false }
+winapi = { version = "0.3", features = ["winbase", "winuser", "playsoundapi", "synchapi", "errhandlingapi", "sysinfoapi", "winnt", "minwinbase", "minwindef", "windef", "winerror"] }
 winreg = "0.52"
 
 [build-dependencies]
 embed-resource = "2.5"
+slint-build = "1.19"
 
 [profile.release]
 opt-level = "z"

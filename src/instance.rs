@@ -1,12 +1,14 @@
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::null_mut;
+use std::sync::OnceLock;
 use winapi::shared::winerror::ERROR_ALREADY_EXISTS;
 use winapi::um::errhandlingapi::GetLastError;
-use winapi::um::synchapi::CreateMutexW;
-use winapi::um::winuser::{FindWindowW, PostMessageW, WM_APP};
+use winapi::um::synchapi::{CreateEventW, CreateMutexW, SetEvent, WaitForSingleObject};
+use winapi::um::winbase::{INFINITE, WAIT_OBJECT_0};
+use winapi::um::winnt::HANDLE;
 
-pub const MSG_SHOW: u32 = WM_APP + 1;
+static SHOW_EVENT: OnceLock<usize> = OnceLock::new();
 
 fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text)
@@ -15,21 +17,42 @@ fn wide(text: &str) -> Vec<u16> {
         .collect()
 }
 
-pub fn acquire(window_title: &str) -> bool {
+fn open_event() -> HANDLE {
+    let name = wide("Local\\AlarmApp_ShowWindow");
+    unsafe { CreateEventW(null_mut(), 0, 0, name.as_ptr()) }
+}
+
+pub fn acquire() -> bool {
     let name = wide("Local\\AlarmApp_SingleInstance");
     unsafe {
-        let handle = CreateMutexW(null_mut(), 0, name.as_ptr());
-        if handle.is_null() {
+        let mutex = CreateMutexW(null_mut(), 0, name.as_ptr());
+        if mutex.is_null() {
             return true;
         }
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            let title = wide(window_title);
-            let hwnd = FindWindowW(null_mut(), title.as_ptr());
-            if !hwnd.is_null() {
-                PostMessageW(hwnd, MSG_SHOW, 0, 0);
+            let event = open_event();
+            if !event.is_null() {
+                SetEvent(event);
             }
             return false;
         }
     }
+    let event = open_event();
+    if !event.is_null() {
+        let _ = SHOW_EVENT.set(event as usize);
+    }
     true
+}
+
+pub fn listen<F: Fn() + Send + 'static>(on_show: F) {
+    let Some(handle) = SHOW_EVENT.get().copied() else {
+        return;
+    };
+    std::thread::spawn(move || loop {
+        let result = unsafe { WaitForSingleObject(handle as HANDLE, INFINITE) };
+        if result != WAIT_OBJECT_0 {
+            break;
+        }
+        on_show();
+    });
 }

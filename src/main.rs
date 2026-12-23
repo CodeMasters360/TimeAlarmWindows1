@@ -14,6 +14,8 @@ mod instance;
 mod power;
 #[cfg(windows)]
 mod ui;
+#[cfg(windows)]
+mod winutil;
 
 #[cfg(windows)]
 fn main() {
